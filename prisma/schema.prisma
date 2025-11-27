@@ -1,0 +1,544 @@
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL") // Add this for Supabase migrations
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  password      String? // Hashed password for credentials auth
+  name          String?
+  role          UserRole @default(USER) // Changed default to USER
+  agencyId      String?
+  agency        Agency?  @relation(fields: [agencyId], references: [id])
+  phone         String?
+  emailVerified Boolean  @default(false)
+  phoneVerified Boolean  @default(false)
+  isActive      Boolean  @default(true)
+
+  // Relations
+  reportedIncidents       Incident[]
+  incidentAssignments     IncidentAssignment[]
+  sentAlerts              Alert[]
+  sentMessages            Message[]                @relation("MessageSender")
+  receivedMessages        Message[]                @relation("MessageRecipient")
+  chatParticipants        ChatParticipant[]
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
+  accounts                Account[]
+  sessions                Session[]
+  auditLogs               AuditLog[]
+  incidentUpdates         IncidentUpdate[]
+  comments                Comment[]
+  notifications           Notification[]
+  smsLogs                 SMSLog[] // Fixed: changed from SMSLog to smsLogs
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+model Agency {
+  id          String     @id @default(cuid())
+  name        String     @unique
+  type        AgencyType
+  contactInfo String?
+  address     String?
+  region      String? // Sierra Leone region: Western, Northern, Eastern, Southern
+  logo        String?
+
+  // Relations
+  users     User[]
+  resources Resource[]
+  incidents Incident[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("agencies")
+}
+
+model Incident {
+  id            String         @id @default(cuid())
+  type          IncidentType
+  title         String
+  description   String
+  location      Json // { lat: number, lng: number, address: string, region: string }
+  severity      SeverityLevel
+  status        IncidentStatus @default(REPORTED)
+  affectedAreas String[] // Specific areas affected
+  casualties    Json? // { injured: number, deceased: number, missing: number }
+
+  // Foreign keys
+  reporterId String
+  agencyId   String?
+
+  // Relations
+  reporter            User                 @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  agency              Agency?              @relation(fields: [agencyId], references: [id])
+  assignments         IncidentAssignment[]
+  resourceAssignments ResourceAssignment[]
+  alerts              Alert[]
+  updates             IncidentUpdate[]
+  comments            Comment[]
+  chats               Chat[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("incidents")
+}
+
+model IncidentAssignment {
+  id         String         @id @default(cuid())
+  incidentId String
+  userId     String
+  role       AssignmentRole
+  assignedAt DateTime       @default(now())
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([incidentId, userId])
+  @@map("incident_assignments")
+}
+
+model IncidentUpdate {
+  id          String          @id @default(cuid())
+  incidentId  String
+  userId      String
+  title       String
+  description String
+  status      IncidentStatus?
+  mediaUrls   String[] // URLs to photos/videos
+  location    Json? // Updated location if changed
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("incident_updates")
+}
+
+model Resource {
+  id             String         @id @default(cuid())
+  name           String
+  type           ResourceType
+  location       Json
+  status         ResourceStatus @default(AVAILABLE)
+  capacity       Int?
+  currentUsage   Int?           @default(0)
+  description    String?
+  specifications Json? // Additional specs as JSON
+
+  // Foreign keys
+  agencyId String?
+
+  // Relations
+  agency      Agency?              @relation(fields: [agencyId], references: [id])
+  assignments ResourceAssignment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("resources")
+}
+
+model ResourceAssignment {
+  id         String    @id @default(cuid())
+  resourceId String
+  incidentId String
+  quantity   Int       @default(1)
+  assignedAt DateTime  @default(now())
+  releasedAt DateTime?
+  notes      String?
+
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@map("resource_assignments")
+}
+
+model Alert {
+  id         String        @id @default(cuid())
+  type       AlertType
+  priority   AlertPriority
+  title      String
+  message    String
+  senderId   String
+  incidentId String?
+
+  // Delivery status
+  emailSent    Boolean   @default(false)
+  smsSent      Boolean   @default(false)
+  inAppSent    Boolean   @default(true)
+  scheduledFor DateTime? // For future alerts
+
+  // Relations
+  sender        User           @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  incident      Incident?      @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  notifications Notification[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("alerts")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  alertId   String?
+  type      NotificationType
+  title     String
+  message   String
+  isRead    Boolean          @default(false)
+  actionUrl String? // URL to navigate when clicked
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  alert Alert? @relation(fields: [alertId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("notifications")
+}
+
+// Real-time Chat System
+model Chat {
+  id         String   @id @default(cuid())
+  title      String?
+  type       ChatType @default(DIRECT)
+  incidentId String?
+
+  // Relations
+  incident     Incident?         @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  participants ChatParticipant[]
+  messages     Message[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("chats")
+}
+
+model ChatParticipant {
+  id       String   @id @default(cuid())
+  chatId   String
+  userId   String
+  role     ChatRole @default(MEMBER)
+  joinedAt DateTime @default(now())
+
+  chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([chatId, userId])
+  @@map("chat_participants")
+}
+
+model Message {
+  id          String      @id @default(cuid())
+  chatId      String
+  senderId    String
+  recipientId String? // For direct messages
+  content     String
+  messageType MessageType @default(TEXT)
+  mediaUrl    String?
+  isEdited    Boolean     @default(false)
+
+  // Read receipts
+  deliveredAt DateTime?
+  readAt      DateTime?
+
+  // Relations
+  chat      Chat  @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  sender    User  @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient User? @relation("MessageRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("messages")
+}
+
+model Comment {
+  id         String  @id @default(cuid())
+  incidentId String
+  userId     String
+  text       String
+  parentId   String? // For nested comments
+
+  incident Incident  @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent   Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  Comment[] @relation("CommentReplies")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("comments")
+}
+
+// Authentication & Verification
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model EmailVerificationToken {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_verification_tokens")
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_reset_tokens")
+}
+
+// SMS Logging
+model SMSLog {
+  id           String         @id @default(cuid())
+  userId       String?
+  phoneNumber  String
+  message      String
+  messageType  SMSMessageType
+  status       SMSStatus      @default(PENDING)
+  provider     String? // Africas Talking, etc.
+  providerId   String? // Provider's message ID
+  errorMessage String?
+  cost         Float?
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade) // Fixed: added relation
+
+  createdAt   DateTime  @default(now())
+  sentAt      DateTime?
+  deliveredAt DateTime?
+
+  @@map("sms_logs")
+}
+
+// Audit Logging
+model AuditLog {
+  id           String  @id @default(cuid())
+  action       String
+  resourceType String // 'incident', 'user', 'resource', etc.
+  resourceId   String?
+  userId       String?
+  userIp       String?
+  userAgent    String?
+  details      Json?
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@map("audit_logs")
+}
+
+// Weather and External Data
+model WeatherAlert {
+  id              String        @id @default(cuid())
+  source          String // e.g., "Met Office Sierra Leone"
+  type            String
+  severity        SeverityLevel
+  title           String
+  description     String
+  affectedRegions String[] // Regions in Sierra Leone
+  validFrom       DateTime
+  validTo         DateTime
+  isActive        Boolean       @default(true)
+  data            Json? // Raw weather data
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("weather_alerts")
+}
+
+// Enums
+enum UserRole {
+  SUPER_ADMIN // System-wide admin
+  ADMIN // Agency admin
+  COORDINATOR // Incident coordinator
+  RESPONDER // Field responder
+  USER // Regular member who can sign up and report incidents
+  VIEWER // Read-only access
+}
+
+enum AgencyType {
+  GOVERNMENT
+  NGO
+  INTERNATIONAL
+  VOLUNTEER
+  PRIVATE
+}
+
+enum IncidentType {
+  FLOOD
+  LANDSLIDE
+  FIRE
+  EARTHQUAKE
+  STORM
+  DROUGHT
+  EPIDEMIC
+  INDUSTRIAL_ACCIDENT
+  TRANSPORT_ACCIDENT
+  OTHER
+}
+
+enum SeverityLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum IncidentStatus {
+  REPORTED
+  VERIFYING
+  ACTIVE
+  CONTAINED
+  RESOLVED
+  CLOSED
+}
+
+enum ResourceType {
+  AMBULANCE
+  FIRE_TRUCK
+  BOAT
+  RESCUE_VEHICLE
+  PERSONNEL
+  MEDICAL_SUPPLIES
+  FOOD
+  WATER
+  SHELTER
+  EQUIPMENT
+  COMMUNICATION
+}
+
+enum ResourceStatus {
+  AVAILABLE
+  DEPLOYED
+  MAINTENANCE
+  UNAVAILABLE
+}
+
+enum AlertType {
+  INCIDENT_ALERT
+  RESOURCE_REQUEST
+  WEATHER_WARNING
+  EVACUATION
+  STATUS_UPDATE
+  ALL_CLEAR
+  TEST
+}
+
+enum AlertPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum NotificationType {
+  INCIDENT_CREATED
+  INCIDENT_UPDATED
+  RESOURCE_ASSIGNED
+  ALERT
+  MESSAGE
+  SYSTEM
+}
+
+enum AssignmentRole {
+  LEAD
+  MEDICAL
+  LOGISTICS
+  COMMUNICATION
+  SEARCH_RESCUE
+  COORDINATOR
+}
+
+enum ChatType {
+  DIRECT
+  GROUP
+  INCIDENT
+  AGENCY
+}
+
+enum ChatRole {
+  ADMIN
+  MODERATOR
+  MEMBER
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  FILE
+  LOCATION
+  SYSTEM
+}
+
+enum SMSMessageType {
+  ALERT
+  VERIFICATION
+  NOTIFICATION
+  TEST
+}
+
+enum SMSStatus {
+  PENDING
+  SENT
+  DELIVERED
+  FAILED
+  QUEUED
+}
