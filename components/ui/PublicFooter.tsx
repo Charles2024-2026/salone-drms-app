@@ -32,7 +32,7 @@ export default function PublicFooter() {
               </div>
             </div>
             <p className="text-sm text-gray-400 leading-relaxed">
-              The national platform for disaster risk management, coordinating emergency response across all regions of Sierra Leone.
+              The national platform for disaster response management, coordinating emergency response across all regions of Sierra Leone.
             </p>
           </div>
 

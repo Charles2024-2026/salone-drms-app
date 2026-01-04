@@ -82,5 +82,3 @@ export async function DELETE(request: Request) {
 
   return NextResponse.json({ success: true }, { status: 200 });
 }
-
-

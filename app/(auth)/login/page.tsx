@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import PasswordInput from "@/components/ui/PasswordInput";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -13,7 +14,18 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const verified = searchParams.get("verified");
+    const reset = searchParams.get("reset");
+    if (verified === "true") {
+      setSuccess("Email verified successfully! You can now sign in.");
+    } else if (reset === "true") {
+      setSuccess("Password reset successfully! You can now sign in.");
+    }
+  }, [searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,6 +84,15 @@ export default function LoginPage() {
             </div>
           )}
 
+          {success && (
+            <div className="bg-success-light border border-success/30 rounded-lg p-4 mb-6 flex items-center gap-3">
+              <svg className="h-5 w-5 text-success shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <p className="text-sm text-success">{success}</p>
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-foreground mb-2">
@@ -89,21 +110,15 @@ export default function LoginPage() {
               />
             </div>
 
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-foreground mb-2">
-                Password
-              </label>
-              <input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-lg border border-border bg-white px-4 py-3 text-foreground placeholder:text-foreground-muted focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
-                placeholder="••••••••"
-              />
-            </div>
+            <PasswordInput
+              id="password"
+              label="Password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+            />
 
             <div className="flex items-center justify-between">
               <label className="flex items-center gap-2">
@@ -113,9 +128,9 @@ export default function LoginPage() {
                 />
                 <span className="text-sm text-foreground-muted">Remember me</span>
               </label>
-              <a href="#" className="text-sm font-medium text-primary hover:underline">
+              <Link href="/forgot-password" className="text-sm font-medium text-primary hover:underline">
                 Forgot password?
-              </a>
+              </Link>
             </div>
 
             <button
@@ -141,7 +156,7 @@ export default function LoginPage() {
             <p className="text-sm text-foreground-muted text-center mb-4">
               Demo accounts for testing:
             </p>
-            <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
               <div className="bg-background-secondary rounded-lg p-3">
                 <p className="font-medium text-foreground">Super Admin</p>
                 <p className="text-foreground-muted">superadmin@ndma.gov.sl</p>
@@ -152,15 +167,38 @@ export default function LoginPage() {
                 <p className="text-foreground-muted">coordinator@ndma.gov.sl</p>
                 <p className="text-foreground-muted">coordinator123</p>
               </div>
+              <div className="bg-background-secondary rounded-lg p-3">
+                <p className="font-medium text-foreground">Responder</p>
+                <p className="text-foreground-muted">responder1@redcross.sl</p>
+                <p className="text-foreground-muted">responder123</p>
+              </div>
+              <div className="bg-background-secondary rounded-lg p-3">
+                <p className="font-medium text-foreground">User</p>
+                <p className="text-foreground-muted">citizen@gmail.com</p>
+                <p className="text-foreground-muted">user123</p>
+              </div>
+              <div className="bg-background-secondary rounded-lg p-3">
+                <p className="font-medium text-foreground">Viewer</p>
+                <p className="text-foreground-muted">viewer@ndma.gov.sl</p>
+                <p className="text-foreground-muted">viewer123</p>
+              </div>
             </div>
           </div>
 
-          <p className="mt-8 mb-4 text-center text-sm text-foreground-muted">
-            Not an agency member?{" "}
-            <Link href="/" className="font-medium text-primary hover:underline">
-              Return Home
-            </Link>
-          </p>
+          <div className="mt-8 space-y-2">
+            <p className="text-center text-sm text-foreground-muted">
+              Don't have an account?{" "}
+              <Link href="/signup" className="font-medium text-primary hover:underline">
+                Sign up
+              </Link>
+            </p>
+            <p className="text-center text-sm text-foreground-muted">
+              Not an agency member?{" "}
+              <Link href="/" className="font-medium text-primary hover:underline">
+                Return Home
+              </Link>
+            </p>
+          </div>
         </div>
       </div>
 

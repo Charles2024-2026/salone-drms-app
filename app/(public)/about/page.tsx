@@ -19,7 +19,7 @@ export default function AboutPage() {
           <div>
             <h2 className="text-3xl font-bold text-foreground mb-6">Our Mission</h2>
             <p className="text-lg text-foreground-muted leading-relaxed mb-6">
-              The Sierra Leone Disaster Risk Management System (Salone DRMS) is a national platform 
+              The Sierra Leone Disaster Response Management System (Salone DRMS) is a national platform 
               designed to enhance the country&apos;s preparedness, response, and recovery capabilities 
               in the face of natural and man-made disasters.
             </p>

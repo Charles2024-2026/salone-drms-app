@@ -17,7 +17,7 @@ export default function PublicHeader() {
             </div>
             <div className="hidden sm:block">
               <div className="font-semibold text-foreground">Salone DRMS</div>
-              <div className="text-xs text-foreground-muted">Disaster Risk Management</div>
+              <div className="text-xs text-foreground-muted">Disaster Response Management</div>
             </div>
           </Link>
 

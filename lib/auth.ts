@@ -23,7 +23,12 @@ export const authOptions: NextAuthOptions = {
                     }
                 })
 
-                if (!user) {
+                if (!user || !user.password) {
+                    return null
+                }
+
+                // Check if email is verified (required for login)
+                if (!user.emailVerified) {
                     return null
                 }
 

@@ -4,7 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import WeatherSyncButton from "@/components/ui/WeatherSyncButton";
-import AlertComposerSheet from "@/components/dashboard/AlertComposerSheet";
+import AlertComposerSheetTrigger from "@/components/dashboard/AlertComposerSheetTrigger";
 
 const validRoles = ["superadmin", "admin", "coordinator", "responder", "user", "viewer"];
 
@@ -190,24 +190,3 @@ export default async function RoleAlertsPage({ params }: { params: Promise<{ rol
     </div>
   );
 }
-
-function AlertComposerSheetTrigger() {
-  "use client";
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark transition-colors"
-      >
-        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-        </svg>
-        Send Alert
-      </button>
-      <AlertComposerSheet open={open} onClose={() => setOpen(false)} />
-    </>
-  );
-}
-

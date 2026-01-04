@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Salone DRMS",
   description:
-    "Sierra Leone Disaster Risk Management System dashboard and operations portal.",
+    "Sierra Leone Disaster Response Management System dashboard and operations portal.",
 };
 
 export default function RootLayout({

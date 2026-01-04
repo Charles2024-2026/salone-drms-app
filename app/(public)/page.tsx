@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import AgencyLogosCarousel from "@/components/ui/AgencyLogosCarousel";
 
 async function getStats() {
   try {
@@ -46,7 +47,7 @@ export default async function HomePage() {
                 System Active — Monitoring All Regions
               </div>
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-white leading-tight mb-6">
-                Sierra Leone Disaster Risk Management System
+                Sierra Leone Disaster Response Management System
               </h1>
               <p className="text-lg text-white/80 leading-relaxed mb-8 max-w-xl">
                 A unified national platform for reporting, tracking, and coordinating disaster response across all regions of Sierra Leone. Together, we build resilience.
@@ -232,22 +233,7 @@ export default async function HomePage() {
             <h2 className="text-2xl font-bold text-foreground mb-2">Our Partner Agencies</h2>
             <p className="text-foreground-muted">Working together for a safer Sierra Leone</p>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-8 lg:gap-16">
-            {[
-              "National Disaster Management Agency",
-              "Sierra Leone Red Cross",
-              "Sierra Leone Fire Force",
-              "Ministry of Health",
-              "Office of National Security",
-            ].map((partner) => (
-              <div
-                key={partner}
-                className="text-sm font-medium text-foreground-muted px-6 py-3 bg-white rounded-lg border border-border"
-              >
-                {partner}
-              </div>
-            ))}
-          </div>
+          <AgencyLogosCarousel />
         </div>
       </section>
     </>

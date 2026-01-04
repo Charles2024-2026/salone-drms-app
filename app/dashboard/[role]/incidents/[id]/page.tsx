@@ -4,6 +4,9 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import IncidentMapWrapper from "@/components/ui/IncidentMapWrapper";
+import AddIncidentUpdateButton from "@/components/incidents/AddIncidentUpdateButton";
+import IncidentCommentsSection from "@/components/incidents/IncidentCommentsSection";
+import AssignResponderSheetTrigger from "@/components/incidents/AssignResponderSheetTrigger";
 
 const validRoles = ["superadmin", "admin", "coordinator", "responder", "user", "viewer"];
 
@@ -93,13 +96,18 @@ export default async function RoleIncidentDetailPage({
     redirect(`/dashboard/${userRole}/incidents/${id}`);
   }
 
+  const user = session.user as { id?: string; name?: string; email?: string; role?: string; agency?: string };
   const incident = await getIncident(id);
   if (!incident) {
     notFound();
   }
 
+  // Check if user is assigned to this incident
+  const isAssigned = incident.assignments.some((assignment) => assignment.user.id === user.id);
+  const hasPermission = ["SUPER_ADMIN", "ADMIN", "COORDINATOR"].includes(user.role || "");
+  const canAddUpdate = isAssigned || hasPermission;
+
   const basePath = `/dashboard/${role}`;
-  const user = session.user as { name?: string; email?: string; role?: string; agency?: string };
   const location = incident.location as { lat?: number; lng?: number; address?: string; region?: string } | null;
   const casualties = incident.casualties as {
     injured?: number;
@@ -160,24 +168,11 @@ export default async function RoleIncidentDetailPage({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-background-secondary transition-colors">
-            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10"
-              />
-            </svg>
-            Edit
-          </button>
-          <button className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark transition-colors">
-            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-            </svg>
-            Add Update
-          </button>
-        </div>
+        {canAddUpdate && (
+          <div className="flex items-center gap-2">
+            <AddIncidentUpdateButton incidentId={incident.id} currentStatus={incident.status} />
+          </div>
+        )}
       </div>
 
       <div className="grid lg:grid-cols-3 gap-6">
@@ -249,61 +244,16 @@ export default async function RoleIncidentDetailPage({
           </div>
 
           {/* Comments */}
-          <div className="bg-white rounded-xl border border-border overflow-hidden">
-            <div className="px-6 py-4 border-b border-border flex items-center justify-between">
-              <h2 className="font-semibold text-foreground">Comments</h2>
-              <span className="text-sm text-foreground-muted">{incident.comments.length} comments</span>
-            </div>
-            <div className="p-6">
-              {/* Add comment form */}
-              <div className="flex gap-3 mb-6">
-                <div className="h-9 w-9 rounded-full bg-primary text-white flex items-center justify-center text-sm font-semibold shrink-0">
-                  {user.name?.charAt(0) || "U"}
-                </div>
-                <div className="flex-1">
-                  <textarea
-                    placeholder="Add a comment..."
-                    rows={2}
-                    className="w-full rounded-lg border border-border bg-white px-4 py-3 text-sm text-foreground placeholder:text-foreground-muted focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all resize-none"
-                  />
-                  <div className="flex justify-end mt-2">
-                    <button className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-dark transition-colors">
-                      Post Comment
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Comments list */}
-              <div className="space-y-4">
-                {incident.comments.length === 0 ? (
-                  <p className="text-center text-foreground-muted text-sm">No comments yet</p>
-                ) : (
-                  incident.comments.map((comment) => (
-                    <div key={comment.id} className="flex gap-3">
-                      <div className="h-8 w-8 rounded-full bg-background-secondary text-foreground-muted flex items-center justify-center text-xs font-semibold shrink-0">
-                        {comment.user.name?.charAt(0) || "?"}
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-foreground text-sm">{comment.user.name}</span>
-                          <span className="text-xs text-foreground-muted">
-                            {new Date(comment.createdAt).toLocaleDateString("en-GB", {
-                              day: "numeric",
-                              month: "short",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </span>
-                        </div>
-                        <p className="text-sm text-foreground-muted mt-1">{comment.text}</p>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
+          <IncidentCommentsSection
+            incidentId={incident.id}
+            initialComments={incident.comments.map((c) => ({
+              id: c.id,
+              text: c.text,
+              createdAt: c.createdAt.toISOString(),
+              user: { name: c.user.name },
+            }))}
+            userName={user.name}
+          />
         </div>
 
         {/* Sidebar */}
@@ -406,7 +356,12 @@ export default async function RoleIncidentDetailPage({
           <div className="bg-white rounded-xl border border-border p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-semibold text-foreground">Assigned Personnel</h2>
-              <button className="text-sm text-primary font-medium hover:underline">Manage</button>
+              {hasPermission && (
+                <AssignResponderSheetTrigger
+                  incidentId={incident.id}
+                  existingAssignments={incident.assignments.map((a) => a.user.id)}
+                />
+              )}
             </div>
             {incident.assignments.length === 0 ? (
               <p className="text-sm text-foreground-muted text-center py-4">No personnel assigned</p>

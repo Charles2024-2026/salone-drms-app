@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import LiveIncidentMap from "@/components/ui/LiveIncidentMap";
+import IncidentLogSheetTrigger from "@/components/incidents/IncidentLogSheetTrigger";
 
 const validRoles = ["superadmin", "admin", "coordinator", "responder", "user", "viewer"];
 
@@ -108,15 +109,7 @@ export default async function RoleIncidentsPage({ params }: { params: Promise<{ 
           <h1 className="text-2xl font-bold text-foreground">Incidents</h1>
           <p className="text-foreground-muted">Manage and track all reported incidents</p>
         </div>
-        <Link
-          href={`${basePath}/incidents/new`}
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark transition-colors"
-        >
-          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-          </svg>
-          Log New Incident
-        </Link>
+        <IncidentLogSheetTrigger />
       </div>
 
       <div className="grid grid-cols-3 gap-4">
@@ -253,4 +246,3 @@ export default async function RoleIncidentsPage({ params }: { params: Promise<{ 
     </div>
   );
 }
-

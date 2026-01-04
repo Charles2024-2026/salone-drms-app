@@ -2,7 +2,9 @@
 
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { Settings, Shield, LogOut, ChevronDown } from "lucide-react";
+import { signOut } from "next-auth/react";
+import { useRouter } from "next/navigation";
+import { Settings, Shield, LogOut, ChevronDown, X, AlertCircle } from "lucide-react";
 
 interface UserDropdownProps {
   user: {
@@ -13,7 +15,9 @@ interface UserDropdownProps {
 
 export default function UserDropdown({ user }: UserDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -31,18 +35,39 @@ export default function UserDropdown({ user }: UserDropdownProps) {
   useEffect(() => {
     function handleEscape(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        setIsOpen(false);
+        if (showLogoutConfirm) {
+          setShowLogoutConfirm(false);
+        } else {
+          setIsOpen(false);
+        }
       }
     }
 
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
-  }, []);
+  }, [showLogoutConfirm]);
 
   const menuItems = [
     { href: "/dashboard/settings", label: "Settings", icon: Settings },
     { href: "/dashboard/privacy", label: "Privacy", icon: Shield },
   ];
+
+  const handleLogoutClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setIsOpen(false);
+    setShowLogoutConfirm(true);
+  };
+
+  const handleLogoutConfirm = async () => {
+    setShowLogoutConfirm(false);
+    await signOut({ redirect: false });
+    router.push("/login");
+    router.refresh();
+  };
+
+  const handleLogoutCancel = () => {
+    setShowLogoutConfirm(false);
+  };
 
   return (
     <div className="relative" ref={dropdownRef}>
@@ -98,14 +123,66 @@ export default function UserDropdown({ user }: UserDropdownProps) {
 
           {/* Logout */}
           <div className="border-t border-slate-700 py-2">
-            <Link
-              href="/api/auth/signout"
-              onClick={() => setIsOpen(false)}
-              className="flex items-center gap-3 px-4 py-2.5 text-sm text-red-400 hover:bg-slate-700 hover:text-red-300 transition-colors"
+            <button
+              onClick={handleLogoutClick}
+              className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-400 hover:bg-slate-700 hover:text-red-300 transition-colors"
             >
               <LogOut className="w-4 h-4" />
               <span>Logout</span>
-            </Link>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Logout Confirmation Modal */}
+      {showLogoutConfirm && (
+        <div 
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm"
+          onClick={handleLogoutCancel}
+        >
+          <div 
+            className="bg-white rounded-xl shadow-2xl border border-slate-200 max-w-md w-full mx-4 animate-[slideInRight_0.2s_ease-out]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-full bg-red-100 flex items-center justify-center">
+                  <AlertCircle className="w-5 h-5 text-red-600" />
+                </div>
+                <h3 className="text-lg font-semibold text-slate-900">Confirm Logout</h3>
+              </div>
+              <button
+                onClick={handleLogoutCancel}
+                className="text-slate-400 hover:text-slate-600 transition-colors"
+                aria-label="Close"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="px-6 py-5">
+              <p className="text-sm text-slate-600">
+                Are you sure you want to logout? You will need to sign in again to access your account.
+              </p>
+            </div>
+
+            {/* Footer */}
+            <div className="px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-3">
+              <button
+                onClick={handleLogoutCancel}
+                className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleLogoutConfirm}
+                className="px-4 py-2 text-sm font-semibold text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors"
+              >
+                Yes, Logout
+              </button>
+            </div>
           </div>
         </div>
       )}
